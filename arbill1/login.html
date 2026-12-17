@@ -186,6 +186,28 @@
 
   <script src="js/md5.js"></script>
   <script>
+    function showError(msg) {
+      var alertBox = document.getElementById('custom-alert');
+      var alertText = document.getElementById('custom-alert-text');
+      if (alertText && alertBox) {
+        alertText.innerText = msg;
+        alertBox.style.display = 'flex';
+      } else {
+        alert(msg);
+      }
+    }
+
+    function handleVoucherInput(el) {
+      if (!el) return;
+      var cfg = window.APP_CONFIG || {};
+      var vCase = (cfg.VOUCHER_CASE || 'lowercase').toLowerCase();
+      var start = el.selectionStart;
+      var end = el.selectionEnd;
+      if (vCase === 'lowercase') el.value = el.value.toLowerCase();
+      if (vCase === 'uppercase') el.value = el.value.toUpperCase();
+      try { el.setSelectionRange(start, end); } catch(e) {}
+    }
+
     function doLogin() {
       var form = document.login;
       var activeTab = document.querySelector('.tab-btn.active').dataset.tab;
@@ -2106,7 +2128,7 @@
     function initApp() {
       try {
         var mkAlert = document.getElementById('mikrotik-alert-wrapper');
-        if (mkAlert && (mkAlert.textContent.indexOf('$(error)') !== -1 || mkAlert.textContent.indexOf('$(if error)') !== -1 || !mkAlert.textContent.trim())) {
+        if (mkAlert && (mkAlert.textContent.indexOf('$(' + 'error)') !== -1 || mkAlert.textContent.indexOf('$(' + 'if error)') !== -1 || !mkAlert.textContent.trim())) {
           mkAlert.style.display = 'none';
         }
       } catch(e) {}
