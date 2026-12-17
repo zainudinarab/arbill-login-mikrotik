@@ -192,9 +192,15 @@
       if (alertText && alertBox) {
         alertText.innerText = msg;
         alertBox.style.display = 'flex';
+        try { alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch(e) {}
       } else {
         alert(msg);
       }
+    }
+
+    function hideError() {
+      var alertBox = document.getElementById('custom-alert');
+      if (alertBox) alertBox.style.display = 'none';
     }
 
     function handleVoucherInput(el) {
@@ -241,6 +247,7 @@
 
         var billingUrl = (cfgR.BILLING_URL || 'https://arbill.arabpay.my.id').replace(/\/+$/, '');
         var routerId = (cfgR.ROUTER_ID || 'DESKTOP-AUTJKVA').trim();
+        hideError();
         var submitBtn = form.querySelector('.btn-submit');
         var origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
         if (submitBtn) {
@@ -258,10 +265,22 @@
             server_name: '$(server-name)'
           })
         })
-          .then(function(res) { return res.json().then(function(d) { return { ok: res.ok, data: d }; }); })
+          .then(function(res) {
+            return res.text().then(function(txt) {
+              var parsed = null;
+              try { parsed = txt ? JSON.parse(txt) : null; } catch(e) {}
+              return { ok: res.ok, status: res.status, data: parsed };
+            });
+          })
           .then(function(result) {
             if (!result.ok || !result.data || !result.data.success) {
-              throw new Error((result.data && result.data.message) || 'Gagal sinkronisasi lintas server.');
+              var errMsg = (result.data && result.data.message)
+                ? result.data.message
+                : ('Server Arbill merespons error HTTP ' + result.status + '.');
+              throw new Error(errMsg);
+            }
+            if (submitBtn && result.data.message) {
+              submitBtn.innerHTML = '<span>' + result.data.message + '</span>';
             }
             var u = result.data.username || roamingCode;
             var p = result.data.password || u;
@@ -277,7 +296,11 @@
               submitBtn.disabled = false;
               submitBtn.innerHTML = origBtnHtml;
             }
-            showError((err && err.message) || 'Gagal menghubungi server Arbill.');
+            var msg = (err && err.message) ? err.message : 'Gagal menghubungi server Arbill.';
+            if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) {
+              msg = 'Tidak dapat terhubung ke server Arbill (' + billingUrl + '). Pastikan domain Arbill sudah masuk Walled Garden di MikroTik.';
+            }
+            showError(msg);
           });
         return false;
       } else {
