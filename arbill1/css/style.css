@@ -303,19 +303,20 @@ body {
 
 .tab-btn {
   flex: 1;
-  padding: 11px;
+  padding: 10px 6px;
   border: none;
   background: transparent;
   color: #ffffff;
   font-weight: 700;
-  font-size: 0.86rem;
+  font-size: 0.78rem;
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.25s ease;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 .tab-btn.active {

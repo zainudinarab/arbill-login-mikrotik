@@ -43,7 +43,8 @@ window.APP_CONFIG = {
   FEATURES: {
     ENABLE_FLASH_SALE: true, // Tampilkan banner promo Flash Sale jika aktif di billing
     ENABLE_LIVE_CLOCK: true, // Jam digital realtime di sudut atas
-    ENABLE_THEME_SWITCHER: true // Tombol pilihan tema Gelap / Gold / Terang
+    ENABLE_THEME_SWITCHER: true, // Tombol pilihan tema Gelap / Gold / Terang
+    ENABLE_FALLBACK_PACKAGES: false // false: sembunyikan paket cadangan offline, true: tampilkan FALLBACK_PACKAGES jika server belum terjangkau
   },
 
   // 8. DAFTAR PAKET CADANGAN (FALLBACK JIKA OFFLINE)

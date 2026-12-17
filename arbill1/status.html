@@ -996,6 +996,9 @@
 
     function getFallbackPackages() {
       var cfg = window.APP_CONFIG || {};
+      if (!cfg.FEATURES || cfg.FEATURES.ENABLE_FALLBACK_PACKAGES !== true) {
+        return [];
+      }
       if (cfg.FALLBACK_PACKAGES && cfg.FALLBACK_PACKAGES.length > 0) {
         return cfg.FALLBACK_PACKAGES;
       }

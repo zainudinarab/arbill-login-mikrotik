@@ -59,6 +59,9 @@
     // Daftar paket cadangan standar
     function getFallbackPackages() {
       var cfg = window.APP_CONFIG || {};
+      if (!cfg.FEATURES || cfg.FEATURES.ENABLE_FALLBACK_PACKAGES !== true) {
+        return [];
+      }
       if (cfg.FALLBACK_PACKAGES && cfg.FALLBACK_PACKAGES.length > 0) {
         return cfg.FALLBACK_PACKAGES;
       }
@@ -97,14 +100,23 @@
 
       var fVoucher = document.getElementById('form-voucher');
       var fMember = document.getElementById('form-member');
+      var fRoaming = document.getElementById('form-roaming');
       if (tab === 'voucher') {
         if (fVoucher) fVoucher.style.display = 'block';
         if (fMember) fMember.style.display = 'none';
+        if (fRoaming) fRoaming.style.display = 'none';
         var inpV = document.getElementById('voucher');
         if (inpV) inpV.focus();
+      } else if (tab === 'roaming') {
+        if (fVoucher) fVoucher.style.display = 'none';
+        if (fMember) fMember.style.display = 'none';
+        if (fRoaming) fRoaming.style.display = 'block';
+        var inpR = document.getElementById('roaming_code');
+        if (inpR) inpR.focus();
       } else {
         if (fVoucher) fVoucher.style.display = 'none';
         if (fMember) fMember.style.display = 'block';
+        if (fRoaming) fRoaming.style.display = 'none';
         var inpM = document.getElementById('username_input');
         if (inpM) inpM.focus();
       }
@@ -192,6 +204,60 @@
         try { localStorage.setItem('arbill_last_voucher', voucherCode); } catch(e) {}
         form.username.value = voucherCode;
         form.password.value = voucherCode;
+      } else if (activeTab === 'roaming') {
+        var rInput = document.getElementById('roaming_code');
+        var roamingCode = (rInput ? rInput.value : '').trim();
+        var cfgR = window.APP_CONFIG || {};
+        var rCase = (cfgR.VOUCHER_CASE || 'lowercase').toLowerCase();
+        if (rCase === 'lowercase') roamingCode = roamingCode.toLowerCase();
+        if (rCase === 'uppercase') roamingCode = roamingCode.toUpperCase();
+
+        if (!roamingCode) {
+          showError('Silakan masukkan Kode Voucher atau Username Anda.');
+          return false;
+        }
+
+        var billingUrl = (cfgR.BILLING_URL || 'https://arbill.arabpay.my.id').replace(/\/+$/, '');
+        var routerId = (cfgR.ROUTER_ID || 'DESKTOP-AUTJKVA').trim();
+        var submitBtn = form.querySelector('.btn-submit');
+        var origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = '<span>MENYINKRONKAN SERVER...</span>';
+        }
+
+        fetch(billingUrl + '/api/vouchers/roaming-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: roamingCode,
+            router_id: routerId,
+            router_identity: '$(identity)',
+            server_name: '$(server-name)'
+          })
+        })
+          .then(function(res) { return res.json().then(function(d) { return { ok: res.ok, data: d }; }); })
+          .then(function(result) {
+            if (!result.ok || !result.data || !result.data.success) {
+              throw new Error((result.data && result.data.message) || 'Gagal sinkronisasi lintas server.');
+            }
+            var u = result.data.username || roamingCode;
+            var p = result.data.password || u;
+            try { localStorage.setItem('arbill_last_voucher', u); } catch(e) {}
+            form.username.value = u;
+            form.password.value = p;
+            document.sendin.username.value = u;
+            document.sendin.password.value = hex_md5('$(chap-id)' + p + '$(chap-challenge)');
+            document.sendin.submit();
+          })
+          .catch(function(err) {
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.innerHTML = origBtnHtml;
+            }
+            showError((err && err.message) || 'Gagal menghubungi server Arbill.');
+          });
+        return false;
       } else {
         if (!form.username_input.value.trim() || !form.password_input.value) {
           showError('Username dan Password wajib diisi.');
@@ -302,16 +368,22 @@
     <!-- Tab Selector -->
     <div class="tab-group">
       <button type="button" class="tab-btn active" data-tab="voucher" onclick="switchTab('voucher')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
           <path d="M20 6h-2.18c.11-.31.18-.65.18-1 0-1.66-1.34-3-3-3-1.05 0-1.96.54-2.5 1.35l-.5.67-.5-.68C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2z"/>
         </svg>
-        Kode Voucher
+        Voucher
       </button>
       <button type="button" class="tab-btn" data-tab="member" onclick="switchTab('member')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
           <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
         </svg>
-        Member / Paket
+        Member
+      </button>
+      <button type="button" class="tab-btn" data-tab="roaming" onclick="switchTab('roaming')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
+        </svg>
+        Lintas Server
       </button>
     </div>
 
@@ -365,6 +437,25 @@
               </svg>
             </button>
           </div>
+        </div>
+      </div>
+
+      <!-- Form Mode: Lintas Server (Roaming) -->
+      <div id="form-roaming" style="display: none;">
+        <div class="form-group">
+          <div class="form-label-row">
+            <label class="form-label" for="roaming_code">Kode Voucher / Username (Server Lain)</label>
+            <button type="button" class="btn-paste" onclick="pasteClipboard('roaming_code')">📋 Paste</button>
+          </div>
+          <div class="input-wrapper">
+            <input type="text" id="roaming_code" name="roaming_code" class="form-control" placeholder="Masukkan kode voucher dari server lain" autocomplete="off" oninput="handleVoucherInput(this)">
+            <svg class="input-icon" viewBox="0 0 24 24">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
+            </svg>
+          </div>
+          <p style="font-size: 0.72rem; color: #94a3b8; margin-top: 6px; line-height: 1.35;">
+            Beli voucher di lokasi/server lain? Masukkan kode Anda, sistem Arbill akan otomatis membuatkan akses di router ini.
+          </p>
         </div>
       </div>
 
@@ -1108,10 +1199,21 @@
       if (tab === 'voucher') {
         document.getElementById('form-voucher').style.display = 'block';
         document.getElementById('form-member').style.display = 'none';
+        var fR1 = document.getElementById('form-roaming');
+        if (fR1) fR1.style.display = 'none';
         document.getElementById('voucher').focus();
+      } else if (tab === 'roaming') {
+        document.getElementById('form-voucher').style.display = 'none';
+        document.getElementById('form-member').style.display = 'none';
+        var fR2 = document.getElementById('form-roaming');
+        if (fR2) fR2.style.display = 'block';
+        var inpR2 = document.getElementById('roaming_code');
+        if (inpR2) inpR2.focus();
       } else {
         document.getElementById('form-voucher').style.display = 'none';
         document.getElementById('form-member').style.display = 'block';
+        var fR3 = document.getElementById('form-roaming');
+        if (fR3) fR3.style.display = 'none';
         document.getElementById('username_input').focus();
       }
     }
